@@ -1,5 +1,7 @@
 ## Beta 1.6.2 — 2026-10-29
 
+- 28/11: controles editables de móvil con letra de 16 px antes de recibir foco para evitar ampliación automática de iOS. Incluye Personal, Pareja, demo y calculadora; conserva el importe grande y el zoom manual.
+
 - 25/11: ordenar Movimientos por fecha o importe, ascendente/descendente, en Personal y Pareja. Conserva filtros; comparación de importes en moneda base, sin cambiar movimientos ni saldos.
 
 - Corrección 18/11: añadir movimientos en ciclos históricos/futuros usa una fecha dentro del ciclo visible; aviso de destino y confirmación si se cambia a otro ciclo. El desplegable ordena cronológicamente y centra el ciclo seleccionado, sin saltar al futuro lejano.
