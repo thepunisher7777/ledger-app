@@ -17,6 +17,8 @@ REQUIRED = [
     "money.js",
     "portfolio-import.js",
     "couple-core.js",
+    "ledger-cycles.js",
+    "ledger-cycles-ui.js",
     "couple-sync.js",
     "couple-ui.js",
     "couple.css",
@@ -50,7 +52,7 @@ for name in REQUIRED:
     p = ROOT / name
     if not p.exists() or p.stat().st_size == 0:
         fail(f"Missing or empty required file: {name}")
-ok("Required Ledger Beta 1.6.2 files are present")
+ok("Required Ledger Beta 1.6.3 files are present")
 
 manifest = json.loads((ROOT / "manifest.webmanifest").read_text(encoding="utf-8"))
 for key, value in {
@@ -62,13 +64,13 @@ for key, value in {
 }.items():
     if manifest.get(key) != value:
         fail(f"manifest {key!r} must be {value!r}; got {manifest.get(key)!r}")
-if "Beta 1.6.2" not in manifest.get("description", ""):
-    fail("Manifest description must identify Beta 1.6.2")
+if "Beta 1.6.3" not in manifest.get("description", ""):
+    fail("Manifest description must identify Beta 1.6.3")
 ok("Manifest identity and project-page scope are stable")
 
 html = (ROOT / "index.html").read_text(encoding="utf-8")
 for marker in [
-    "const APP_VERSION = 'Beta 1.6.2';",
+    "const APP_VERSION = 'Beta 1.6.3';",
     "const STORAGE_KEY = 'flowfi.public.v27';",
     "https://arx.local/telemetry/ledger",
     "maybeStartFlowFiMigration",
@@ -132,7 +134,7 @@ ok("Internationalization is isolated from finance data and supports six language
 
 sw = (ROOT / "sw.js").read_text(encoding="utf-8")
 for marker in [
-    "ledger-app-beta-1-6-2",
+    "ledger-app-beta-1-6-3",
     "ledger-app-",
     "./posthog-stub.js",
     "./posthog-bridge.js",
@@ -145,7 +147,7 @@ for marker in [
         fail(f"Service worker invariant missing: {marker}")
 if "flowfi-ledger-migration-" in sw:
     fail("New Ledger service worker must not own FlowFi migration caches")
-ok("Ledger Beta 1.6.2 service worker cache namespace is isolated")
+ok("Ledger Beta 1.6.3 service worker cache namespace is isolated")
 
 bridge = (ROOT / "posthog-bridge.js").read_text(encoding="utf-8")
 for marker in [
@@ -194,8 +196,8 @@ for name, expected in {
 ok("PWA icon dimensions are correct")
 
 metrics = (ROOT / "metrics.html").read_text(encoding="utf-8")
-if "Beta 1.6.2" not in metrics or "POSTHOG EU" not in metrics:
-    fail("metrics.html must describe Beta 1.6.2 / PostHog EU")
+if "Beta 1.6.3" not in metrics or "POSTHOG EU" not in metrics:
+    fail("metrics.html must describe Beta 1.6.3 / PostHog EU")
 for forbidden in ["localStorage.getItem('flowfi.public.v27')", "state.transactions", "state.liabilities"]:
     if forbidden in metrics:
         fail(f"metrics page must not access finance data: {forbidden}")
@@ -205,10 +207,10 @@ readme = (ROOT / "README.md").read_text(encoding="utf-8")
 privacy = (ROOT / "PRIVACY.md").read_text(encoding="utf-8")
 changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
 for label, doc in [("README", readme), ("CHANGELOG", changelog)]:
-    if "Beta 1.6.2" not in doc:
-        fail(f"{label} must identify Beta 1.6.2")
+    if "Beta 1.6.3" not in doc:
+        fail(f"{label} must identify Beta 1.6.3")
 if "ledger.ui.language.v1" not in privacy or "flowfi.public.v27" not in privacy:
     fail("PRIVACY must document UI-language storage and finance-state compatibility")
-ok("Release documentation matches Beta 1.6.2 International")
+ok("Release documentation matches Beta 1.6.3 International")
 
-print("\nLedger Beta 1.6.2 International smoke checks passed.")
+print("\nLedger Beta 1.6.3 International smoke checks passed.")

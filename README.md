@@ -1,6 +1,8 @@
-# LEDGER by ARX · Beta 1.6.2
+# LEDGER by ARX · Beta 1.6.3
 
-La versión publicada al iniciar esta revisión era Beta 1.6.0 (`main` c1d4145), con Pareja conectado a Supabase. La entrega Beta 1.6.1 se valida y publica mediante el PR #6; el estado exacto lo determinan Actions y GitHub Pages. Personal conserva `flowfi.public.v27`, sus backups y uso sin login. Solo el espacio Pareja utiliza identidad y sincronización opcionales.
+Beta 1.6.3 añade cierres excepcionales de ciclos sobre la base publicada Beta 1.6.2 (`f151baf`). Personal conserva `flowfi.public.v27`, sus backups y el uso sin login; su configuración de ciclos puede sincronizarse de forma privada y opcional. Pareja mantiene su espacio y permisos independientes. El estado de publicación y las pruebas de navegador se verifican en Actions y GitHub Pages.
+
+- [Cierres excepcionales: arquitectura, seguridad, uso y validación](docs/EXCEPTIONAL_CYCLES.md)
 
 - [Aceptación, publicación y comprobación manual](docs/RELEASE_1_6_1.md)
 - [Auditoría, métricas y estado de entrega](docs/GROWTH_AUDIT.md)
