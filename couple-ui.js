@@ -411,10 +411,11 @@
       const backup = JSON.parse(await file.text());
       await sync.refresh();
       const plan = C.planRestore(backup, sync.space, sync.members, sync.entities);
-      if (!plan.length) throw Error('No hay cambios que restaurar');
+      const calendar=backup.cycle_preferences?window.LedgerCycleUI.validateConfig(backup.cycle_preferences):null;
+      if (!plan.length&&!calendar) throw Error('No hay cambios que restaurar');
       if (
         !confirm(
-          'Se restaurarán ' +
+          (calendar?'También se restaurará el calendario compartido: '+JSON.stringify(calendar)+'\n':'')+'Se restaurarán ' +
             plan.length +
             ' registros compartidos, con control de versiones. Revisa los campos: \n' +
             JSON.stringify(
@@ -427,6 +428,7 @@
         throw Error('Restauración cancelada');
       for (const p of plan) sync.enqueue(p.kind, p.payload, { id: p.id, revision: p.revision });
       await sync.flush();
+      if(calendar)await window.LedgerCycleUI.restoreCouple(calendar);
       if (sync.queue.length)
         notify('Algunos registros siguen pendientes o en conflicto. Revisa Ajustes.');
     });
@@ -512,10 +514,13 @@
           sync.flush().catch((e) => notify(e.message));
       }, 60000);
     }
+    const cycleConfig=window.LedgerCycleUI?.coupleConfig(sync)||{cycle_start_day:1,exceptions:{}};
+    window.LedgerCycleUI?.refreshCouple(sync,()=>{if(active)render(tab);});
+    const inSharedCycle=(date,key)=>{if(!key)return true;if(!date)return false;const b=window.LedgerCycles?.bounds(key,cycleConfig.cycle_start_day,cycleConfig.exceptions);return b?date>=b.startISO&&date<=b.endISO:String(date).startsWith(key);};
     const all = rows();
     const selected = all.filter(
       (e) =>
-        !filterMonth || String(e.payload.date || e.payload.month || '').startsWith(filterMonth),
+        !filterMonth || (e.payload.date?inSharedCycle(e.payload.date,filterMonth):e.payload.month===filterMonth),
     );
     const members = ids();
     let content = '';
@@ -529,7 +534,7 @@
       const total = C.summary(all, members),
         period = C.summary(selected, members),
         due = C.pendingSettlement(total, members);
-      const controls = `<div class="couple-actions"><button data-ce-add="expense" class="primary-btn">Añadir gasto</button><button data-ce-add="contribution" class="secondary-btn">Aportación</button><button id="ce-sync" class="secondary-btn">Sincronizar (${sync.queue.length})</button></div><label>Mes compartido <input id="ce-month" type="month" value="${esc(filterMonth)}"></label>`;
+      const controls = `<div class="couple-actions"><button data-ce-add="expense" class="primary-btn">Añadir gasto</button><button data-ce-add="contribution" class="secondary-btn">Aportación</button><button id="ce-sync" class="secondary-btn">Sincronizar (${sync.queue.length})</button></div><label>Ciclo compartido <input id="ce-month" type="month" value="${esc(filterMonth)}"></label><p class="chart-note">${filterMonth&&window.LedgerCycles?(()=>{const b=window.LedgerCycles.bounds(filterMonth,cycleConfig.cycle_start_day,cycleConfig.exceptions);return b.startISO+' — '+b.endISO+(b.exceptional?' · Excepcional':'');})():'Todo el histórico'}</p><button id="ce-cycle-manage" class="secondary-btn">Cerrar ciclo anticipadamente / gestionar</button>`;
       if (route === 'home')
         content =
           controls +
@@ -625,7 +630,7 @@
                   .filter(
                     (x) =>
                       x.kind === 'expense' &&
-                      x.payload.date.startsWith(e.payload.month) &&
+                      inSharedCycle(x.payload.date,e.payload.month) &&
                       (!e.payload.category || x.payload.category === e.payload.category) &&
                       (!e.payload.account_id || x.payload.account_id === e.payload.account_id),
                   )
@@ -735,6 +740,7 @@
     );
     if($('ce-movement-order')){$('ce-movement-order').value=movementOrder;$('ce-movement-order').onchange=e=>{movementOrder=e.target.value;render(tab);};}
     if($('ce-movement-kind')){$('ce-movement-kind').value=movementKind;$('ce-movement-kind').onchange=e=>{movementKind=e.target.value;render(tab);};}
+    if ($('ce-cycle-manage')) $('ce-cycle-manage').onclick=()=>window.LedgerCycleUI.openCouple(filterMonth||undefined);
     if ($('ce-month'))
       $('ce-month').onchange = (e) => {
         filterMonth = e.target.value;
@@ -815,6 +821,8 @@
       switchSpace('couple');
     },
     getSync: () => sync,
+    getCycleConnection: () => client ? {client,namespace:new URL(connectionConfig.url).hostname} : null,
+    requestCycleLogin: () => {switchSpace('couple');login();},
   };
   function init() {
     document

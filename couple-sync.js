@@ -80,6 +80,7 @@
     snapshot() {
       return {
         version: 1,
+        cyclePreferences: this.cyclePreferences || null,
         space: this.space,
         members: this.members,
         entities: this.entities,
@@ -118,6 +119,7 @@
           throw Error('Cambio pendiente no válido');
         q.payload = Core.payload(q.kind, q.payload);
       }
+      this.cyclePreferences = cached.cyclePreferences || null;
       this.entities = cached.entities || [];
       this.members = cached.members;
       this.queue = cached.queue;
@@ -203,6 +205,7 @@
         await this.clear();
         return;
       }
+      if(this.space?.id!==data[0].id)this.cyclePreferences=null;
       this.space = data[0];
       const raw = this.storage.getItem(this.key());
       if (raw) this.loadCache(JSON.parse(raw));
@@ -246,6 +249,7 @@
         await this.clear();
         throw Error('Acceso revocado al espacio Pareja');
       }
+      if(this.space?.id!==data[0].id)this.cyclePreferences=null;
       this.space = data[0];
       const members = await this.read('ledger_couple_members');
       const entities = await this.read('ledger_couple_entities');
@@ -421,6 +425,7 @@
       if (!this.user || !this.space || this.clock() - this.lastVerified >= 15 * 60 * 1000)
         throw Error('Verifica tu acceso en línea antes de exportar');
       const out = Core.exportShared(this.space, this.members, this.view(), this.activity);
+      if(this.cyclePreferences)out.cycle_preferences={cycle_start_day:this.cyclePreferences.cycle_start_day,exceptions:this.cyclePreferences.exceptions};
       out.pending_count = this.queue.length;
       return out;
     }
@@ -433,6 +438,7 @@
         this.client.removeChannel(this.channel);
         this.channel = null;
       }
+      this.cyclePreferences = null;
       this.space = null;
       this.members = [];
       this.entities = [];

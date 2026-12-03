@@ -1,5 +1,14 @@
 ## Beta 1.6.2 — 2026-10-29
 
+## Beta 1.6.3 — 2026-12-03
+
+- Cierres anticipados excepcionales, programables por fecha, con vista previa, corrección y reversión. El calendario habitual se recupera en el ciclo siguiente.
+- Cálculo centralizado de límites en Personal y Pareja; los movimientos conservan sus fechas, los saldos y amortizaciones no se reescriben.
+- Vencimientos recurrentes identificados por fecha: cero, una o dos cuotas según la duración efectiva, sin duplicarlas al corregir un cierre.
+- Configuración privada de ciclos sincronizable de forma opcional y configuración compartida separada, con RLS, sesiones revocables y control de revisiones.
+- Pruebas de límites diciembre–enero, préstamos, copias, conflictos, permisos y navegadores.
+
+
 - 28/11: controles editables de móvil con letra de 16 px antes de recibir foco para evitar ampliación automática de iOS. Incluye Personal, Pareja, demo y calculadora; conserva el importe grande y el zoom manual.
 
 - 25/11: ordenar Movimientos por fecha o importe, ascendente/descendente, en Personal y Pareja. Conserva filtros; comparación de importes en moneda base, sin cambiar movimientos ni saldos.

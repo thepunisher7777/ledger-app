@@ -1,0 +1,16 @@
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.LedgerCycles=api;})(typeof globalThis==='object'?globalThis:this,function(){
+ 'use strict';
+ const keyPattern=/^[0-9]{4}-(0[1-9]|1[0-2])$/;
+ function validDate(value){if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const d=new Date(value+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value;}
+ function checkKey(key){if(!keyPattern.test(key)||Number(key.slice(0,4))<1||Number(key.slice(0,4))>9998)throw Error('Ciclo no válido (años 0001–9998)');return key;}
+ function shift(key,delta){const [y,m]=key.split('-').map(Number),n=y*12+m-1+delta;return String(Math.floor(n/12)).padStart(4,'0')+'-'+String((n%12+12)%12+1).padStart(2,'0');}
+ function dayValue(day){const n=Number(day);if(!Number.isInteger(n)||n<1||n>28)throw Error('El día habitual debe estar entre 1 y 28');return n;}
+ function normalStart(key,day){day=dayValue(day);return (day===1?key:shift(key,-1))+'-'+String(day).padStart(2,'0');}
+ function addDays(iso,n){const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+ function validate(day,exceptions={}){dayValue(day);if(!exceptions||typeof exceptions!=='object'||Array.isArray(exceptions)||Object.keys(exceptions).length>120)throw Error('Excepciones no válidas');const out={};for(const [key,value]of Object.entries(exceptions)){checkKey(key);if(!validDate(value)||value>=normalStart(key,day)||value<=normalStart(shift(key,-1),day))throw Error('El nuevo inicio debe estar dentro del ciclo anterior, antes de su cierre habitual');out[key]=value;}return Object.fromEntries(Object.entries(out).sort());}
+ function bounds(key,day=28,exceptions={}){checkKey(key);const startISO=exceptions[key]||normalStart(key,day),endISO=addDays(exceptions[shift(key,1)]||normalStart(shift(key,1),day),-1);if(startISO>endISO)throw Error('Los ciclos no pueden solaparse ni quedar vacíos');return {key,startISO,endISO,exceptional:startISO!==normalStart(key,day)||endISO!==addDays(normalStart(shift(key,1),day),-1)};}
+ function keyForDate(iso,day=28,exceptions={}){day=dayValue(day);if(!validDate(iso))throw Error('Fecha no válida');let key=iso.slice(0,7);if(day!==1&&Number(iso.slice(8,10))>=day)key=shift(key,1);for(let n=-1;n<=1;n++){const candidate=shift(key,n),b=bounds(candidate,day,exceptions);if(iso>=b.startISO&&iso<=b.endISO)return candidate;}throw Error('Fecha fuera de los ciclos válidos');}
+ function datesForDay(key,day,exceptions,dueDay){const b=bounds(key,day,exceptions),dates=[];let month=b.startISO.slice(0,7);const last=b.endISO.slice(0,7);dueDay=Math.max(1,Math.min(31,Number(dueDay)||1));for(let n=0;month<=last&&n<3;n++,month=shift(month,1)){const lastDate=addDays(shift(month,1)+'-01',-1),iso=month+'-'+String(Math.min(dueDay,Number(lastDate.slice(8,10)))).padStart(2,'0');if(iso>=b.startISO&&iso<=b.endISO)dates.push(iso);}return dates;}
+ function preview(key,start,day,exceptions={}){const next={...exceptions,[key]:start};validate(day,next);return {exceptions:next,closing:bounds(shift(key,-1),day,next),next:bounds(key,day,next),following:bounds(shift(key,1),day,next)};}
+ return {validDate,shift,normalStart,addDays,validate,bounds,keyForDate,datesForDay,preview};
+});
