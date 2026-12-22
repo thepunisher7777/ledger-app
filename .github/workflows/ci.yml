@@ -86,6 +86,11 @@ jobs:
         env:
           CHROME_BIN: /usr/bin/google-chrome
           BROWSER_ENGINE: ${{ matrix.engine }}
+      - name: Test Smart Pay with isolated mobile fixtures
+        if: matrix.engine == 'chromium'
+        run: npm run test:smart-pay:browser
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
       - name: Verify published Pages in isolated browser after merge
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: node scripts/public-release.test.cjs

@@ -1,6 +1,6 @@
 # Privacidad de LEDGER by ARX
 
-Ledger es una PWA local-first. En Personal, los movimientos, importes, cuentas, saldos, presupuestos, objetivos, notas y deudas se guardan localmente en el dispositivo salvo que el usuario exporte una copia manualmente.
+Ledger es una PWA local-first. En Personal, los movimientos, importes, cuentas, saldos, presupuestos, objetivos, notas y deudas se guardan localmente en el dispositivo salvo exportación manual y las integraciones privadas que el usuario activa expresamente (véase Smart Pay).
 
 ## Analítica opcional
 
@@ -56,3 +56,7 @@ Solo tras consentimiento, `ledger_milestone` registra primera apertura **medida*
 Las claves `ledger.analytics.milestone.v1.*` son marcadores booleanos de hitos, independientes del contenido financiero. Los identificadores PostHog son anónimos por navegador: no son la identidad de Supabase ni permiten contar personas entre dispositivos. Valores y eventos tienen lista permitida; se omiten URLs, propiedades de perfil, textos libres y geolocalización. La retirada del consentimiento bloquea también el envío de eventos encolados al llegar a `before_send`. No elimina retrospectivamente eventos que el servidor ya hubiera recibido.
 
 La demo no lee ni escribe almacenamiento personal. La calculadora no guarda sus entradas y comparte solo su enlace público. La guía usa únicamente `ledger.onboarding.v1` para recordar su cierre. No se añaden cookies publicitarias ni grabaciones de sesión.
+
+## Smart Pay — vista previa, exclusivamente opcional
+
+Si se activa, la automatización Wallet envía comercio, importe en céntimos, moneda, fecha/hora e identificador del evento a una bandeja privada Supabase. Se sincronizan los nombres de las categorías de gasto para permitir la elección en Atajos; las reglas recordadas relacionan comercio y categoría. La cuenta personal elegida, los saldos y el resto del historial no se suben. Los pagos permanecen en la bandeja hasta revisión/importación local y se conservan en el servidor hasta eliminar la conexión. Revocar impide nuevos envíos; revocar y eliminar borra los datos de esa conexión. No se envían números de tarjeta, códigos de seguridad ni credenciales bancarias. No se comparten pagos con Pareja sin confirmación por el flujo existente, ni se incorporan a analítica. La clave del atajo es específica, revocable y de caducidad anual; se guarda solo como hash en el servidor y no forma parte del backup financiero.

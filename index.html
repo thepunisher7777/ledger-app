@@ -143,6 +143,16 @@ button{cursor:pointer}
 /* Keep intrinsic form controls and charts inside the mobile layout viewport. */
 .form-grid>label{min-width:0}.form-grid input:not([type=checkbox]),.form-grid select{min-width:0;width:100%}.main svg{max-width:100%}.data-quality>div{min-width:0;overflow-wrap:anywhere}
 .recurring-row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:10px}.recurring-row .row-title{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}.recurring-row .row-sub{overflow-wrap:anywhere}.recurring-actions{grid-column:2/-1;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-start}.recurring-actions button{min-height:40px}
+#smart-pay-dialog .sheet-card{display:grid;gap:12px}
+#smart-pay-dialog .card{display:grid;gap:9px;margin:0}
+#smart-pay-dialog .sheet-card p{margin:0}
+#smart-pay-dialog .smart-pay-amount{font-size:30px;letter-spacing:-.03em;color:var(--text)}
+#smart-pay-dialog label{display:grid;gap:6px;color:var(--muted);font-size:13px}
+#smart-pay-dialog label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px}
+#smart-pay-dialog input[type=checkbox]{width:auto;margin:0}
+#smart-pay-dialog .safety-row{display:flex;flex-wrap:wrap;gap:8px}
+#smart-pay-dialog .notice:empty{display:none}
+#smart-pay-dialog input[readonly]{text-overflow:ellipsis}
 </style>
   <link rel="stylesheet" href="couple.css">
   <link rel="stylesheet" href="mobile-inputs.css">
@@ -394,6 +404,8 @@ button{cursor:pointer}
 <script src="ledger-recurring.js"></script>
 <script src="ledger-cycles.js"></script>
 <script src="ledger-cycles-ui.js"></script>
+<script src="ledger-smart-pay.js"></script>
+<script src="ledger-smart-pay-ui.js"></script>
 <script>
 (() => {
   'use strict';
@@ -457,6 +469,7 @@ button{cursor:pointer}
   function cloneSeed(){ return JSON.parse(JSON.stringify(SEEDED_STATE)); }
 
   let state = loadState();
+  let smartPayStorageRaw=localStorage.getItem(STORAGE_KEY);
   let selectedMonth = currentCycleMonth(now);
   let selectedPeriod = 'cycle';
   let route = 'home';
@@ -505,6 +518,7 @@ button{cursor:pointer}
     s.transactions=(Array.isArray(s.transactions)?s.transactions:[]).map(t=>({...t,id:t.id||uid(),type:['expense','income','transfer'].includes(t.type)?t.type:'expense',amount:Math.max(0,parseMoney(t.amount)),date:normalizeDate(t.date)||isoLocal(),account:legacyAccount(t.account),fromAccount:t.fromAccount?legacyAccount(t.fromAccount):t.fromAccount,toAccount:t.toAccount?legacyAccount(t.toAccount):t.toAccount,splits:Array.isArray(t.splits)?t.splits.map(sp=>({...sp,amount:Math.max(0,parseMoney(sp.amount))})):undefined,liabilityId:t.liabilityId||'',liabilityPrincipal:Math.max(0,parseMoney(t.liabilityPrincipal)),liabilityInterest:Math.max(0,parseMoney(t.liabilityInterest)),liabilityMode:t.liabilityMode||'installment'}));
     s.transactions=s.transactions.map(t=>({...t,currency:LedgerMoney.currency(t.currency),...(t.type==='transfer'?{toCurrency:LedgerMoney.currency(t.toCurrency||t.currency),toAmount:t.toAmount===undefined?t.amount:Number(t.toAmount)}:{})}));
     s.recurring=s.recurring.map(r=>({...r,currency:LedgerMoney.currency(r.currency)}));
+    if(s.smartPayReceipts!==undefined)s.smartPayReceipts=Array.isArray(s.smartPayReceipts)?[...new Set(s.smartPayReceipts.filter(id=>typeof id==='string'&&/^smartpay:[0-9a-f-]{36}:[A-Za-z0-9._:-]{8,128}$/.test(id)))]:[];
     s.settings.cycleStartDay=Math.max(1,Math.min(28,Number(s.settings.cycleStartDay||28)));
     if(s.settings.cycleExceptions!==undefined)s.settings.cycleExceptions=window.LedgerCycles.validate(s.settings.cycleStartDay,s.settings.cycleExceptions);
     s.settings.weekStartsOn=Math.max(0,Math.min(6,Number(s.settings.weekStartsOn??1)));
@@ -524,7 +538,7 @@ button{cursor:pointer}
     try{
       const next=JSON.stringify(state), current=localStorage.getItem(STORAGE_KEY);
       if(snapshot&&current&&current!==next){try{JSON.parse(current);localStorage.setItem(SAFETY_BACKUP_KEY,current);}catch{}}
-      localStorage.setItem(STORAGE_KEY,next);return true;
+      localStorage.setItem(STORAGE_KEY,next);smartPayStorageRaw=next;return true;
     }catch(e){console.error('Ledger save error',e);try{toast('No se pudieron guardar los cambios');}catch{}return false;}
   }
   function createSafetySnapshot(){try{const current=localStorage.getItem(STORAGE_KEY);if(current){JSON.parse(current);localStorage.setItem(SAFETY_BACKUP_KEY,current);return true;}}catch{}return false;}
@@ -991,6 +1005,12 @@ button{cursor:pointer}
     if(route==='plan') renderPlan();
     if(route==='loan') renderLoanDetail();
     if(route==='settings') renderSettings();
+    if(route==='settings'||(route==='home'&&window.LedgerSmartPay?.hasConfig())){
+      const card=document.createElement('div');card.className='settings-group';
+      card.innerHTML='<div class="settings-row"><div class="settings-copy"><b>Apple Pay</b><span>Registrar pagos con Atajos de iPhone</span></div><button type="button" data-smart-pay-label>Smart Pay</button></div>';
+      main.prepend(card);
+    }
+    window.LedgerSmartPay?.mount();
     renderCurrencyStatus();
   }
 
@@ -1363,7 +1383,7 @@ button{cursor:pointer}
     document.querySelectorAll('[data-delete-custom-cat]').forEach(b=>b.addEventListener('click',()=>{const c=state.customCategories.find(x=>x.id===b.dataset.deleteCustomCat);if(!c)return;if(state.transactions.some(t=>txMatchesCategory(t,c.name))||state.recurring.some(r=>r.category===c.name)||Object.hasOwn(state.budgets,c.name)){toast('La categoría tiene movimientos');return;}if(!confirm(`¿Eliminar la categoría “${c.name}”?`))return;state.customCategories=state.customCategories.filter(x=>x.id!==c.id);saveState();render();toast('Categoría eliminada');}));
     el('cycle-start-day').addEventListener('change',()=>{const next=JSON.parse(JSON.stringify(state));next.settings.cycleStartDay=Number(el('cycle-start-day').value);try{window.LedgerCycles?.validate(next.settings.cycleStartDay,next.settings.cycleExceptions||{});}catch(e){toast(e.message+'. Revisa antes las excepciones.');render();return;}if(!commitFinanceChange(next))return;selectedMonth=currentCycleMonth(now);window.LedgerTelemetry?.milestone('first-configuration');render();toast('Ciclo actualizado');});
     el('week-start-day').addEventListener('change',()=>{state.settings.weekStartsOn=Number(el('week-start-day').value);saveState();render();toast('Semana actualizada');});
-    el('wipe-btn').addEventListener('click',()=>{const code=prompt('Esta acción borra todos los datos locales. Escribe BORRAR para continuar.');if(code!=='BORRAR')return;createSafetySnapshot();state=normalizeState(defaultState());selectedMonth=currentCycleMonth(now);saveState({snapshot:false});render();toast('Datos borrados · puedes recuperar el estado anterior desde Ajustes');});
+    el('wipe-btn').addEventListener('click',()=>{const code=prompt('Esta acción borra todos los datos locales. Escribe BORRAR para continuar.');if(code!=='BORRAR')return;if(window.LedgerSmartPay?.hasConfig()&&!confirm('Se desconectará Smart Pay de este dispositivo. Revoca su clave en Ajustes si quieres detener también la recepción de pagos en el servidor. ¿Continuar?'))return;try{window.LedgerSmartPay?.disconnectLocal();}catch{return toast('No se pudo desconectar Smart Pay.');}createSafetySnapshot();state=normalizeState(defaultState());selectedMonth=currentCycleMonth(now);saveState({snapshot:false});render();toast('Datos borrados · puedes recuperar el estado anterior desde Ajustes');});
   }
 
   function getInsights(t,spends){
@@ -1550,6 +1570,7 @@ button{cursor:pointer}
     if(!object(candidate)||!Array.isArray(candidate.transactions)||!object(candidate.settings))fail();
     for(const key of ['accounts','accountDetails','liabilities','recurring','goals','customCategories'])if(candidate[key]!==undefined&&!Array.isArray(candidate[key]))fail();
     if(candidate.budgets!==undefined&&!object(candidate.budgets))fail();
+    if(candidate.smartPayReceipts!==undefined&&(!Array.isArray(candidate.smartPayReceipts)||candidate.smartPayReceipts.some(id=>typeof id!=='string'||!/^smartpay:[0-9a-f-]{36}:[A-Za-z0-9._:-]{8,128}$/.test(id))))fail();
     if(candidate.settings.cycleExceptions!==undefined)window.LedgerCycles.validate(candidate.settings.cycleStartDay||28,candidate.settings.cycleExceptions);
     const finite=v=>(typeof v==='number'||typeof v==='string')&&String(v).trim()!==''&&Number.isFinite(Number(v));
     for(const t of candidate.transactions){
@@ -1782,6 +1803,30 @@ button{cursor:pointer}
   if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>analyticsEmit('ledger-error','service-worker'));
   ['tx-account','tx-from-account','tx-to-account'].forEach(id=>el(id).addEventListener('change',()=>updateTransactionCurrency(true)));el('tx-amount').addEventListener('input',()=>updateTransactionCurrency(true));
   window.LedgerCouple?.configure({renderPersonal:()=>setRoute(route)});
+  // Smart Pay only changes the Personal state through its existing durable commit.
+  // Check for writes by another tab before importing to avoid replacing newer data.
+  function smartPayCommit(e,account,category,skip=false){
+    try{
+      const Core=window.LedgerSmartPayCore,id=Core.transactionId(e);
+      if(localStorage.getItem(STORAGE_KEY)!==smartPayStorageRaw)return false;
+      if(state.transactions.some(t=>t.id===id)||(Array.isArray(state.smartPayReceipts)&&state.smartPayReceipts.includes(id)))return true;
+      const next=JSON.parse(JSON.stringify(state));
+      if(!skip){
+        const actual=accountDetails().find(a=>a.name===account?.name);
+        next.transactions.push(Core.toTransaction(e,actual,expenseCategories().map(([n])=>n),category));
+      }
+      next.smartPayReceipts=[...(Array.isArray(next.smartPayReceipts)?next.smartPayReceipts:[]),id];
+      return commitFinanceChange(next);
+    }catch{return false;}
+  }
+  window.LedgerSmartPay?.configure({
+    categories:()=>expenseCategories().map(([n])=>n),
+    accounts:()=>accountDetails().map(a=>({name:a.name,currency:a.currency||'EUR'})),
+    hasReceipt:id=>state.transactions.some(t=>t.id===id)||(Array.isArray(state.smartPayReceipts)&&state.smartPayReceipts.includes(id)),
+    duplicate:(e,a)=>window.LedgerSmartPayCore.possibleDuplicate(e,a,state.transactions),
+    record:(e,a,c)=>smartPayCommit(e,a,c),
+    skip:e=>smartPayCommit(e,null,null,true),render,toast,
+  });
   window.LedgerCycleUI?.configure({get:()=>({cycle_start_day:cycleStartDay(),exceptions:state.settings.cycleExceptions||{}}),save:config=>{const followCurrent=monthKey(selectedMonth)===monthKey(currentCycleMonth(now));const next=JSON.parse(JSON.stringify(state));next.settings.cycleStartDay=config.cycle_start_day;next.settings.cycleExceptions=window.LedgerCycles.validate(config.cycle_start_day,config.exceptions);if(!commitFinanceChange(next))throw Error('No se pudo guardar. No se ha aplicado el cierre.');if(followCurrent)selectedMonth=currentCycleMonth(now);render();},notify:toast});
   const copyButton=document.createElement('button');
   copyButton.id='copy-to-couple';copyButton.type='button';copyButton.className='secondary-btn';

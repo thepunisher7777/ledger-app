@@ -2,6 +2,8 @@
 
 Beta 1.6.3 añade cierres excepcionales de ciclos sobre la base publicada Beta 1.6.2 (`f151baf`). Personal conserva `flowfi.public.v27`, sus backups y el uso sin login; su configuración de ciclos puede sincronizarse de forma privada y opcional. Pareja mantiene su espacio y permisos independientes. El estado de publicación y las pruebas de navegador se verifican en Actions y GitHub Pages.
 
+- [Smart Pay: vista previa, configuración de Atajos y validación](docs/SMART_PAY.md)
+
 - [Cierres excepcionales: arquitectura, seguridad, uso y validación](docs/EXCEPTIONAL_CYCLES.md)
 
 - [Aceptación, publicación y comprobación manual](docs/RELEASE_1_6_1.md)
