@@ -95,7 +95,8 @@
       },
     });
     const owner = sync;
-    authSubscription = client.auth.onAuthStateChange?.((event) => {
+    authSubscription = client.auth.onAuthStateChange?.((event,session) => {
+      window.LedgerSmartPay?.sessionChanged?.(event,session?.user?.id);
       // Auth callbacks run inside the SDK lock; schedule further Auth work.
       if (event === 'SIGNED_OUT') setTimeout(async () => {
         if (sync !== owner) return;

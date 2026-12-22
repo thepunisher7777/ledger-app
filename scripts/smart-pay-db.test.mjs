@@ -1,0 +1,50 @@
+import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const db=new PGlite({extensions:{pgcrypto}});
+const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',D='dddddddd-dddd-4ddd-8ddd-dddddddddddd',H='a'.repeat(64);
+await db.exec(`create schema auth;create schema extensions;create role service_role;create role anon;create role authenticated;create table auth.users(id uuid primary key);insert into auth.users values('${A}'),('${B}');create table auth.sessions(id uuid primary key,user_id uuid not null,not_after timestamptz);insert into auth.sessions(id,user_id)select id,id from auth.users;create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;grant execute on function auth.jwt() to anon,authenticated;create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to anon,authenticated;grant execute on function auth.uid() to anon,authenticated;`);
+const root=new URL('../supabase/migrations/',import.meta.url);
+for(const file of fs.readdirSync(root).filter(n=>n.endsWith('.sql')).sort())await db.exec(fs.readFileSync(new URL(file,root),'utf8'));
+async function as(user,role='authenticated'){await db.exec(`reset role;select set_config('request.jwt.claim.sub','${user||''}',false);select set_config('request.jwt.claims','${JSON.stringify(user?{session_id:user,is_anonymous:false}:{})}',false);set role ${role}`);}
+async function submit(body,hash=H){return (await db.query('select public.ledger_smart_pay_submit($1,$2::jsonb) result',[hash,JSON.stringify(body)])).rows[0].result;}
+const date=new Date().toISOString();
+const payload={action:'capture',event_id:'payment-00001',merchant:'Mercadona',amount_minor:1299,currency:'EUR',paid_at:date,local_date:date.slice(0,10)};
+await as(A);
+await db.query("insert into public.ledger_smart_pay_devices(id,token_hash,label,currency,categories) values($1,$2,'test iphone','EUR',array['Comida','Restaurante','Deportes'])",[D,H]);
+assert.equal((await db.query('select id from public.ledger_smart_pay_devices')).rows.length,1);
+await assert.rejects(db.query('select token_hash from public.ledger_smart_pay_devices'));
+await assert.rejects(submit(payload));
+await as(null,'service_role');
+assert.equal((await submit(payload,'b'.repeat(64))).status,401);
+assert.equal((await submit(payload)).category,'Comida');
+assert.equal((await submit(payload)).category,'Comida');
+assert.equal((await submit({...payload,amount_minor:999})).status,409);
+assert.equal((await submit({...payload,event_id:'payment-00002',merchant:'Local Nuevo'})).result,'pending');
+assert.equal((await submit({action:'classify',event_id:'payment-00002',category:'Invalid'})).status,400);
+assert.equal((await submit({action:'classify',event_id:'payment-00002',category:'Restaurante',learn:true})).category,'Restaurante');
+assert.equal((await submit({...payload,event_id:'payment-00003',merchant:'LOCAL  NUEVO'})).category,'Restaurante');
+for(const change of [{currency:'USD'},{amount_minor:-10},{paid_at:'2026-02-31T12:00:00Z'},{merchant:''},{local_date:'2026-99-99'}]){
+ assert.equal((await submit({...payload,event_id:'invalid-payment',...change})).status,400);
+}
+assert.equal((await submit({...payload,event_id:'declined-01',payment_status:'declined'})).result,'ignored');
+console.log('[OK] scoped capture, exact merchant learning, allowlist, idempotency, invalid payloads and declined payments');
+await as(B);
+assert.equal((await db.query('select id from public.ledger_smart_pay_devices')).rows.length,0);
+assert.equal((await db.query('select * from public.ledger_smart_pay_events')).rows.length,0);
+assert.equal((await db.query('select * from public.ledger_smart_pay_rules')).rows.length,0);
+assert.equal((await db.query("update public.ledger_smart_pay_devices set revoked_at=now() where id=$1 returning id",[D])).rows.length,0);
+await assert.rejects(submit(payload));
+await as(null,'anon');await assert.rejects(db.query('select * from public.ledger_smart_pay_events'));await assert.rejects(submit(payload));
+await as(A);
+await assert.rejects(db.query('update public.ledger_smart_pay_events set amount_minor=123'));
+assert.equal((await db.query('select * from public.ledger_smart_pay_events')).rows.length,3);
+await db.query("update public.ledger_smart_pay_events set imported_at=now() where device_id=$1 and event_id=$2",[D,payload.event_id]);
+await as(null,'service_role');assert.equal((await submit(payload)).result,'already_imported');
+await as(A);await db.query('update public.ledger_smart_pay_devices set revoked_at=now() where id=$1',[D]);
+await assert.rejects(db.query('update public.ledger_smart_pay_devices set revoked_at=null where id=$1',[D]));
+await as(null,'service_role');assert.equal((await submit({...payload,event_id:'payment-00004'})).status,401);
+await as(A);await db.query('delete from public.ledger_smart_pay_devices where id=$1',[D]);assert.equal((await db.query('select * from public.ledger_smart_pay_events')).rows.length,0);
+console.log('[OK] RLS isolation, no token hash access, no anonymous RPC, immutable payment details, ack, revocation and deletion');
+await db.close();
